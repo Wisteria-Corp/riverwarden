@@ -176,11 +176,11 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"unit": UNIT, "confirm": CONFIRM, "hold_minutes": HOLD}, "required": ["unit"]}},
     {"name": "unit_wake", "description": "Wake a sleeping miner. Runs in the background for a few minutes (it reboots the miner and waits for accepted shares). Refused when the thermostat's max_running is reached.",
      "inputSchema": {"type": "object", "properties": {"unit": UNIT, "confirm": CONFIRM, "hold_minutes": HOLD}, "required": ["unit"]}},
-    {"name": "thermostat", "description": "Room-temperature thermostat. action: status (default), enable, disable, hold (minutes), resume, set (low_c, high_c, min_running, max_running), reset (drop run-time overrides).",
+    {"name": "thermostat", "description": "Room-temperature thermostat. action: status (default), enable, disable, hold (minutes), resume, set (low_c, high_c, min_running, max_running), reset (drop run-time overrides). Every action except status needs confirm=true.",
      "inputSchema": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["status", "enable", "disable", "hold", "resume", "set", "reset"]},
          "minutes": {"type": "integer"}, "low_c": {"type": "number"}, "high_c": {"type": "number"},
-         "min_running": {"type": "integer"}, "max_running": {"type": "integer"}}}},
+         "min_running": {"type": "integer"}, "max_running": {"type": "integer"}, "confirm": CONFIRM}}},
 ]
 
 
@@ -206,6 +206,10 @@ class Server:
             if action == "status":
                 return thermostat_text(b.thermostat())
             kw = {k: a[k] for k in ("minutes", "low_c", "high_c", "min_running", "max_running") if a.get(k) is not None}
+            if a.get("confirm") is not True:
+                detail = ", ".join(f"{k}={v}" for k, v in kw.items())
+                return (f"[not done] would {action} the thermostat{f' ({detail})' if detail else ''}. "
+                        "Call again with confirm=true to do it.")
             return thermostat_text(b.thermostat_action(action, **kw))
         if name in ("unit_set_fan", "unit_sleep", "unit_wake"):
             unit = str(a["unit"])

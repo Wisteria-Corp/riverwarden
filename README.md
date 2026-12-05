@@ -194,7 +194,7 @@ curl -s -H "Authorization: Bearer $(cat riverwarden-data/api_token)" http://127.
 | `unit_set_fan`, `unit_sleep`, `unit_wake` | Change one unit |
 | `thermostat` | Show, enable, disable, hold, resume, set thresholds, reset |
 
-- **Writes need `confirm: true`.** Without it a tool only says what it would do.
+- **Writes need `confirm: true`.** Without it a tool only says what it would do. This includes every `thermostat` action except `status`.
 - **Remote mode.** When the configuration has `api.url`, every tool goes through the REST API instead of talking to the miners. Use this when a scheduler and the API run on a server: one process writes to the miners, and the assistant's machine only needs the configuration and the token file (`RIVERWARDEN_API_TOKEN_FILE`). Set `RIVERWARDEN_MCP_LOCAL=1` to force direct access.
 - The thermostat's ceiling (`max_running`) can be lowered through the tool but not raised above the value in the configuration.
 

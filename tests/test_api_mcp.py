@@ -162,6 +162,12 @@ def test_mcp_tools(stack, mode):
     err, text = tool(server, "thermostat")
     assert not err and "on hold until" in text
     err, text = tool(server, "thermostat", action="resume")
+    assert not err and text.startswith("[not done]")
+    assert call(stack, "GET", "/api/v1/thermostat")[1]["hold_until"]                 # still on hold
+    err, text = tool(server, "thermostat", action="set", high_c=30)
+    assert not err and text.startswith("[not done]") and "high_c=30" in text
+    assert call(stack, "GET", "/api/v1/thermostat")[1]["params"]["high_c"] == 24       # unchanged
+    err, text = tool(server, "thermostat", action="resume", confirm=True)
     assert not err and "on hold" not in text
     err, text = tool(server, "unit_set_fan", unit="rig1", percent=3, confirm=True)
     assert err and "20..100" in text
