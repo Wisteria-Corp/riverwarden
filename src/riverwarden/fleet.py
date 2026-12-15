@@ -106,6 +106,9 @@ def read_unit(unit: Unit) -> dict:
     return out
 
 
+BOOT_GRACE_S = 600     # a miner that booted less than this ago may not be hashing yet
+
+
 def snapshot(cfg: Config) -> dict:
     units = [read_unit(u) for u in cfg.units]
     alerts = []
@@ -114,6 +117,8 @@ def snapshot(cfg: Config) -> dict:
             alerts.append(f"{u['name']}: unreachable ({u.get('error', '')})")
         elif u["mode"] == "normal" and (u.get("board_temp_max_c") or 0) >= cfg.safety.board_temp_warn_c:
             alerts.append(f"{u['name']}: board at {u['board_temp_max_c']:.0f} C (warn at {cfg.safety.board_temp_warn_c:.0f} C)")
+        if u["ok"] and u["mode"] == "normal" and u.get("hash_ok") is False and (u.get("uptime_s") or 0) >= BOOT_GRACE_S:
+            alerts.append(f"{u['name']}: in normal mode but not hashing")
     return {"ts": now_iso(), "units": units, "alerts": alerts}
 
 

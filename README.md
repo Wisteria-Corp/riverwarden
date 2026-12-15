@@ -139,7 +139,7 @@ monitor:
   style: kuma                           # or: healthchecks
 ```
 
-After each `tick --apply` a heartbeat goes to a push monitor (Uptime Kuma push monitors and healthchecks.io are supported). It reports the result of the run, not just that it ran: a unit unreachable on two runs in a row, a board at or above `board_temp_warn_c`, a missing or stale room temperature, or a failed sleep or wake make it a failure. If the scheduler dies, no heartbeat arrives and the monitor's own timeout raises the alarm.
+After each `tick --apply` a heartbeat goes to a push monitor (Uptime Kuma push monitors and healthchecks.io are supported). It reports the result of the run, not just that it ran: a unit unreachable on two runs in a row, a unit in normal mode that is not hashing on two runs in a row, a board at or above `board_temp_warn_c`, a missing or stale room temperature, or a failed sleep or wake make it a failure. If the scheduler dies, no heartbeat arrives and the monitor's own timeout raises the alarm.
 
 ## REST API
 

@@ -227,6 +227,34 @@ def test_evaluate_unreachable_needs_two_runs():
     assert monitor.evaluate(now, None, None)[0] is False               # no history: report at once
 
 
+def test_evaluate_not_hashing_needs_two_runs():
+    def h(hash_ok, accepted, mode="normal"):
+        return {"units": [{**U("a", mode=mode), "hash_ok": hash_ok, "accepted": accepted}, {**U("b"), "hash_ok": True, "accepted": 9}]}
+    stuck = h(False, 5)
+    assert monitor.evaluate(stuck, h(True, 5), None)[0] is True              # first run: not yet
+    assert monitor.evaluate(stuck, stuck, None) == (False, "not hashing a")
+    assert monitor.evaluate(h(False, 0), stuck, None) == (False, "not hashing a")   # rebooted and still stuck
+    assert monitor.evaluate(stuck, None, None)[0] is True                    # may be booting
+    assert monitor.evaluate(h(True, 30), h(False, 0), None)[0] is True       # was booting, hashes now
+    assert monitor.evaluate(h(False, 6), stuck, None)[0] is True             # shares still arrive
+    assert monitor.evaluate(h(False, 5, "sleep"), h(False, 5, "sleep"), None)[0] is True
+    assert monitor.evaluate(h(None, 5), h(None, 5), None)[0] is True         # state not reported
+
+
+def test_snapshot_warns_about_a_unit_that_is_not_hashing(tmp_path):
+    m = FakeMiner()
+    cfg = Config(units=[Unit(name="r", host=m.start())], data_dir=tmp_path)
+    try:
+        m.hashing = False
+        assert service.full_snapshot(cfg)["alerts"] == []                    # just booted
+        m.booted_at -= 700
+        assert service.full_snapshot(cfg)["alerts"] == ["r: in normal mode but not hashing"]
+        m.hashing = True
+        assert service.full_snapshot(cfg)["alerts"] == []
+    finally:
+        m.stop()
+
+
 def test_evaluate_problems():
     snap = {"units": [U("a", temp=97)], "room": {"ok": True, "temp_c": 23, "age_min": 90}}
     ok, msg = monitor.evaluate(snap, None, {"action": "wake", "unit": "a", "error": "x"})

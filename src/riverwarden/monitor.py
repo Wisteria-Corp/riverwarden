@@ -1,7 +1,7 @@
 """Heartbeat for a push-style monitor (Uptime Kuma push monitors, healthchecks.io and similar).
 
 The heartbeat reports the *result* of a run, not just that it ran: unreachable
-units, a hot board, a missing or stale room temperature, or a failed sleep/wake
+units, a unit that runs without hashing, a hot board, a missing or stale room temperature, or a failed sleep/wake
 turn it into a failure. If the scheduler stops altogether no heartbeat arrives
 and the monitor's own timeout raises the alarm.
 
@@ -19,13 +19,20 @@ import urllib.parse
 import urllib.request
 
 
+def _not_hashing(u: dict) -> bool:
+    """In normal mode while the firmware says the hash boards do not work (an unknown state does not count)."""
+    return bool(u.get("ok")) and u.get("mode") == "normal" and u.get("hash_ok") is False
+
+
 def evaluate(snap: dict, prev: dict | None, record: dict | None,
              board_temp_warn_c: float = 95, max_sensor_age_minutes: float = 45) -> tuple[bool, str]:
     """Return ``(ok, message)`` for one run.
 
     A unit counts as unreachable only when it was also unreachable in ``prev``
     (the previous snapshot), so a reboot that overlaps one run is not an alarm.
-    A unit that really went away is therefore reported one run late.
+    A unit that really went away is therefore reported one run late. The same goes
+    for a unit in normal mode that is not hashing, which is also how a booting
+    miner looks for a minute or two.
     """
     units = snap.get("units", [])
     problems = []
@@ -33,6 +40,11 @@ def evaluate(snap: dict, prev: dict | None, record: dict | None,
     bad = [u["name"] for u in units if not u.get("ok") and (prev is None or u["name"] in prev_bad)]
     if bad:
         problems.append("unreachable " + ",".join(bad))
+    prev_idle = {u["name"]: u.get("accepted") or 0 for u in (prev or {}).get("units", []) if _not_hashing(u)}
+    idle = [u["name"] for u in units if _not_hashing(u) and u["name"] in prev_idle
+            and (u.get("accepted") or 0) <= prev_idle[u["name"]]]
+    if idle:
+        problems.append("not hashing " + ",".join(idle))
     hot = [f"{u['name']}={u['board_temp_max_c']:.0f}C" for u in units
            if u.get("ok") and u.get("mode") == "normal" and (u.get("board_temp_max_c") or 0) >= board_temp_warn_c]
     if hot:
