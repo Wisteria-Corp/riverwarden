@@ -170,7 +170,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"hours": {"type": "integer", "description": "1..72, default 6"}, "unit": UNIT}}},
     {"name": "unit_chips", "description": "Per-chip temperature and voltage of one miner. Read-only.",
      "inputSchema": {"type": "object", "properties": {"unit": UNIT}, "required": ["unit"]}},
-    {"name": "unit_set_fan", "description": "Set a manual fan percentage on one miner. It is lost when the miner reboots.",
+    {"name": "unit_set_fan", "description": "Set a manual fan percentage on one miner. A reboot resets it; a fan_percent in the configuration is re-applied by the next scheduled tick.",
      "inputSchema": {"type": "object", "properties": {"unit": UNIT, "percent": {"type": "integer"}, "confirm": CONFIRM}, "required": ["unit", "percent"]}},
     {"name": "unit_sleep", "description": "Put one miner to sleep: hashing stops and it produces almost no heat.",
      "inputSchema": {"type": "object", "properties": {"unit": UNIT, "confirm": CONFIRM, "hold_minutes": HOLD}, "required": ["unit"]}},

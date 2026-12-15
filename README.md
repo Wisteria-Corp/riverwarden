@@ -78,7 +78,7 @@ For real miners, copy [config.example.yaml](config.example.yaml) and put your mi
 | Command | What it does |
 |---|---|
 | `status [--json]` | Mode, hashrate, board temperature, fan, accepted shares and uptime for every unit |
-| `fan <unit> <percent> --apply` | Manual fan percentage. Lost on reboot unless `fan_percent` is set for the unit |
+| `fan <unit> <percent> --apply` | Manual fan percentage. Lost on reboot unless `fan_percent` is set for the unit: it is re-applied after a wake and by the next `tick --apply` after any reboot |
 | `sleep <unit> --apply` | Stop hashing and wait until the miner reports sleep mode |
 | `wake <unit> --apply` | Back to normal mode, reboot, wait for accepted shares, re-apply the unit's manual fan |
 | `reboot <unit> --apply` | Reboot |

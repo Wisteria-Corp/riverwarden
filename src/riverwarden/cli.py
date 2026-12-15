@@ -211,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
         line = f"[{snap['ts']}] {reachable}/{len(snap['units'])} reachable"
         if rec:
             line += f" / {rec['reason']}" + (f" / error: {rec['error']}" if rec.get("error") else "")
+        for f in out.get("fans") or []:
+            line += f" / {f}"
         if out["heartbeat"]:
             line += f" / heartbeat {out['heartbeat']}"
         print(line)

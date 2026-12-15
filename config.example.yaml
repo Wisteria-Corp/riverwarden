@@ -7,7 +7,7 @@ units:
     host: "rig1.example"
   - name: rig2
     host: "rig2.example"
-    fan_percent: 45        # manual fan to re-apply after wake or reboot (omit to leave the fan to the firmware)
+    fan_percent: 45        # manual fan, re-applied after a wake and by the next tick after any reboot (omit to leave the fan to the firmware)
 
 safety:
   fan_min_percent: 20      # reject manual fan settings below this; 0 % stops the fans

@@ -294,3 +294,24 @@ def test_sensor_list_falls_back_in_order(rig, tmp_path):
     assert rec["room"]["temp_c"] == 24.8 and rec["action"] == "sleep"
     cfg.raw["thermostat"]["sensor"] = [{"type": "file", "path": str(tmp_path / "missing")}, {"type": "nope"}]
     assert "no room temperature" in th.run(apply=False)["reason"]
+
+
+def test_tick_restores_configured_fan_after_reboot(tmp_path):
+    m = FakeMiner()
+    addr = m.start()
+    try:
+        unit = Unit(name="r", host=addr, fan_percent=45)
+        cfg = Config(units=[unit], data_dir=tmp_path)
+        fleet = Fleet(cfg, FAST)
+        assert fleet._wait_hashing(unit, 3) is not None                      # booted, hashing, firmware fan
+        out = service.tick(cfg, apply=True, fleet=fleet)
+        assert out["fans"] == ["r fan 0 -> 45 %"]
+        assert IceRiverClient(addr).read_status().fan_percent == 45
+        assert service.tick(cfg, apply=True, fleet=fleet)["fans"] == []      # already right: no write
+        assert service.tick(cfg, apply=False, fleet=fleet)["fans"] == []     # dry run never writes
+        IceRiverClient(addr).set_mode("sleep")
+        time.sleep(0.1)
+        IceRiverClient(addr).set_fan(30)
+        assert service.tick(cfg, apply=True, fleet=fleet)["fans"] == []      # asleep: leave it alone
+    finally:
+        m.stop()

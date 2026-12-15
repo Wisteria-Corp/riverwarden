@@ -18,8 +18,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import monitor
-from .fleet import Config, Fleet, FleetError, Unit, WriteLock, read_unit, snapshot
-from .iceriver import read_chips
+from .fleet import Busy, Config, Fleet, FleetError, Unit, WriteLock, read_unit, snapshot
+from .iceriver import IceRiverError, read_chips
 from .thermostat import Thermostat, read_room
 
 
@@ -75,8 +75,36 @@ def collect(cfg: Config, room: dict | None = None, checks: dict | None = None) -
     return snap
 
 
+def restore_fans(cfg: Config, snap: dict, fleet: Fleet | None = None) -> list[str]:
+    """Re-apply a configured ``fan_percent`` to hashing units that lost it.
+
+    A reboot from any source (the API, the miner's own panel, a power cut) puts the
+    fan back under firmware control. Only units in normal mode with accepted shares
+    are touched, so a unit that is still booting is left for the next run.
+    """
+    want = {u.name: u for u in cfg.units if u.fan_percent}
+    todo = [u for u in snap.get("units", []) if u["name"] in want and u.get("ok") and u.get("mode") == "normal"
+            and (u.get("accepted") or 0) > 0 and u.get("fan_percent") != int(want[u["name"]].fan_percent)]
+    if not todo:
+        return []
+    out = []
+    try:
+        with WriteLock(cfg.data_dir):
+            f = fleet or Fleet(cfg)
+            for u in todo:
+                pct = int(want[u["name"]].fan_percent)
+                try:
+                    f.set_fan(want[u["name"]], pct)
+                    out.append(f"{u['name']} fan {u.get('fan_percent')} -> {pct} %")
+                except (FleetError, IceRiverError, ValueError) as e:
+                    out.append(f"{u['name']} fan restore failed: {e}")
+    except Busy:
+        return ["fan restore skipped: another write operation is in progress"]
+    return out
+
+
 def tick(cfg: Config, apply: bool, fleet: Fleet | None = None) -> dict:
-    """One scheduled run. Returns ``{"snapshot", "thermostat", "heartbeat"}``."""
+    """One scheduled run. Returns ``{"snapshot", "thermostat", "fans", "heartbeat"}``."""
     prev = read_latest(cfg)
     snap = collect(cfg)
     record = None
@@ -84,8 +112,9 @@ def tick(cfg: Config, apply: bool, fleet: Fleet | None = None) -> dict:
         record = Thermostat(cfg, fleet).run(apply, room=snap.get("room"))
         if apply and record["action"] != "none" and not record.get("error"):
             snap = collect(cfg, room=snap.get("room"), checks=snap.get("checks") or {})
+    fans = restore_fans(cfg, snap, fleet) if apply else []
     heartbeat = monitor.report(cfg.raw, snap, prev, record, cfg.safety.board_temp_warn_c) if apply else None
-    return {"snapshot": snap, "thermostat": record, "heartbeat": heartbeat}
+    return {"snapshot": snap, "thermostat": record, "fans": fans, "heartbeat": heartbeat}
 
 
 def _tail_jsonl(path: Path, max_bytes: int = 8_000_000) -> list[dict]:

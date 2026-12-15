@@ -164,7 +164,7 @@ class App:
                 return 202, {"ok": True, "message": f"waking {name} in the background; this takes a few minutes"}
             if op == "reboot":
                 service.reboot(cfg, name, fleet)
-                return 202, {"ok": True, "message": f"reboot sent to {name}; a manual fan setting is lost on reboot"}
+                return 202, {"ok": True, "message": f"reboot sent to {name}; a configured fan_percent is re-applied by the next tick once it is hashing"}
         raise ApiError(404, "no such path; GET /api/v1 lists the endpoints")
 
 
